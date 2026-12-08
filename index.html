@@ -119,8 +119,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="wrap">
     <h2>Julbordet</h2>
     <div class="legend">
-      <span><i class="dot" style="background:var(--gold)"></i>Viktigt, det här vill vi gärna ha</span>
-      <span><i class="dot" style="background:rgba(255,255,255,.3)"></i>Bonus, om någon har lust</span>
       <span><i class="dot" style="background:var(--pine)"></i>Ledigt att ta</span>
     </div>
     <p class="prog" id="prog">Hämtar listan …</p>
@@ -128,7 +126,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="filters" role="group" aria-label="Filtrera">
       <button type="button" data-f="all" aria-pressed="true">Visa allt</button>
       <button type="button" data-f="free" aria-pressed="false">Bara lediga</button>
-      <button type="button" data-f="key" aria-pressed="false">Lediga viktiga</button>
     </div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
     <div id="menu"></div>
@@ -209,9 +206,8 @@ function status(t){ $("status").textContent = t || ""; }
 function card(i){
   const mine = i.vem && mina.includes(i.id) && i.vem === mittNamn;
   const tags = [];
-  if (i.viktig) tags.push('<span class="tag t-key">★ Viktigt</span>');
-  else if (i.egen) tags.push('<span class="tag t-own">Egen rätt</span>');
-  else if (!i.vem) tags.push('<span class="tag t-opt">Bonus</span>');
+  if (i.egen) tags.push('<span class="tag t-own">Egen rätt</span>');
+  
   let foot = "";
   if (i.vem) {
     tags.push('<span class="tag t-who">Fixas av ' + esc(i.vem) + '</span>');
@@ -221,7 +217,7 @@ function card(i){
   } else {
     foot = '<button type="button" class="take" data-open="' + esc(i.id) + '">Jag tar den</button>';
   }
-  return '<div class="item' + (i.viktig ? ' key' : '') + (i.vem ? ' taken' : '') + (mine ? ' mine' : '') + '">' +
+  return '<div class="item' + (i.vem ? ' taken' : '') + (mine ? ' mine' : '') + '">' +
     '<h4>' + esc(i.ratt) + '</h4><span class="amt">Mängd: <b>' + esc(i.mangd || "valfritt") + '</b></span>' +
     '<div class="tags">' + tags.join("") + '</div>' + foot + '</div>';
 }
@@ -230,11 +226,11 @@ function render(){
   const tagna = lista.filter(i => i.vem).length;
   $("prog").textContent = lista.length ? tagna + " av " + lista.length + " saker har någon som fixar dem" : "Listan är tom just nu.";
   $("barfill").style.width = lista.length ? Math.round(tagna / lista.length * 100) + "%" : "0";
-  const keep = i => filter === "all" || (!i.vem && (filter === "free" || i.viktig));
+  const keep = i => filter === "all" || !i.vem;
   const grupper = GRUPPER.concat([...new Set(lista.map(i => i.grupp))].filter(g => !GRUPPER.includes(g)));
   const html = grupper.map(g => {
     const items = lista.filter(i => i.grupp === g && keep(i))
-      .sort((a,b) => (!!a.vem - !!b.vem) || ((b.viktig?1:0) - (a.viktig?1:0)));
+      .sort((a,b) => (!!a.vem - !!b.vem));
     if (!items.length) return "";
     return '<div class="group"><h3>' + esc(g) + (SUB[g] ? ' <small>' + esc(SUB[g]) + '</small>' : '') + '</h3>' +
       (NOTER[g] ? '<p class="note">' + esc(NOTER[g]) + '</p>' : '') +
