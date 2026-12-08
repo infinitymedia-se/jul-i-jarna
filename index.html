@@ -176,7 +176,7 @@ const NOTER = {};
 const SUB = {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
-let lista = [], filter = "all", open = null, busy = false;
+let lista = [], filter = "all", open = null, busy = false, laddad = false;
 const store = {
   get(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -186,10 +186,11 @@ let mina = (() => { try { return JSON.parse(store.get("julbord-mina") || "[]"); 
 const sparaMina = () => store.set("julbord-mina", JSON.stringify(mina));
 
 const API = "https://script.google.com/macros/s/AKfycbxLUxEaynkQiniwO42IssTbatP0OzxXkAwwfyC0B16HAQN0G8yUeVpPLGJa9a9AWYjDEQ/exec";
+function stopp(ms){ try { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } catch(e){ return undefined; } }
 async function anrop(fn, ...args){
   const r = fn === "getState"
-    ? await fetch(API + "?action=state&t=" + Date.now(), {credentials: "omit"})
-    : await fetch(API, {method: "POST", credentials: "omit", body: JSON.stringify({action: fn, args})});
+    ? await fetch(API + "?action=state&t=" + Date.now(), {credentials: "omit", cache: "no-store", signal: stopp(20000)})
+    : await fetch(API, {method: "POST", credentials: "omit", cache: "no-store", body: JSON.stringify({action: fn, args}), signal: stopp(30000)});
   if (!r.ok) throw new Error("HTTP " + r.status);
   const text = await r.text();
   let data;
@@ -223,6 +224,7 @@ function card(i){
 }
 
 function render(){
+  if (!lista.length && !laddad) return; // inget svar än: rör inte "Hämtar listan …" / felraden, visa aldrig "tom"
   const tagna = lista.filter(i => i.vem).length;
   $("prog").textContent = lista.length ? tagna + " av " + lista.length + " saker har någon som fixar dem" : "Listan är tom just nu.";
   $("barfill").style.width = lista.length ? Math.round(tagna / lista.length * 100) + "%" : "0";
@@ -244,7 +246,7 @@ function render(){
 async function hamta(tyst){
   if (busy) return;
   for (let forsok = 0; forsok < 3; forsok++) {
-    try { lista = await anrop("getState"); if (!open) render(); if (!tyst) status(""); return; }
+    try { lista = await anrop("getState"); laddad = true; if (!open) render(); if (!tyst) status(""); return; }
     catch(e){ await new Promise(r => setTimeout(r, 1500)); }
   }
   if (!lista.length) $("prog").textContent = "Kunde inte hämta listan just nu.";
