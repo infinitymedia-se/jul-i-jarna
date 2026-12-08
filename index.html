@@ -194,8 +194,14 @@ async function anrop(fn, ...args){
     ? await fetch(API + "?action=state&t=" + Date.now(), {credentials: "omit"})
     : await fetch(API, {method: "POST", credentials: "omit", body: JSON.stringify({action: fn, args})});
   if (!r.ok) throw new Error("HTTP " + r.status);
-  const data = await r.json();
+  const text = await r.text();
+  let data;
+  try { data = JSON.parse(text); } catch (e) { console.warn("julbord: svar som inte är JSON", text.slice(0, 300)); throw e; }
   if (data && data.fel && data.ok === undefined) throw new Error(data.fel);
+  if (fn === "getState" ? !Array.isArray(data) || !data.length : !data || !Array.isArray(data.lista)) {
+    console.warn("julbord: oväntat svar", text.slice(0, 300));
+    throw new Error("Oväntat svar");
+  }
   return data;
 }
 function status(t){ $("status").textContent = t || ""; }
@@ -241,8 +247,12 @@ function render(){
 
 async function hamta(tyst){
   if (busy) return;
-  try { lista = await anrop("getState"); if (!open) render(); if (!tyst) status(""); }
-  catch(e){ status("Kunde inte hämta listan just nu. Försök ladda om sidan."); }
+  for (let forsok = 0; forsok < 3; forsok++) {
+    try { lista = await anrop("getState"); if (!open) render(); if (!tyst) status(""); return; }
+    catch(e){ await new Promise(r => setTimeout(r, 1500)); }
+  }
+  if (!lista.length) $("prog").textContent = "Kunde inte hämta listan just nu.";
+  status("Det gick inte att hämta listan. Ladda om sidan om en stund.");
 }
 
 $("menu").addEventListener("click", async ev => {
